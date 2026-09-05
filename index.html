@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Number Merge</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: radial-gradient(ellipse at center, #2a1a00 0%, #000000 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    overflow: hidden;
+  }
+
+  #gameWrap {
+    position: relative;
+    border: 3px solid #ffb400;
+    border-radius: 8px;
+    box-shadow: 0 0 25px #ffb40088, inset 0 0 25px #33220088;
+    background: #000;
+  }
+
+  canvas {
+    display: block;
+    background: linear-gradient(180deg, #1c1408 0%, #0a0700 100%);
+    touch-action: none;
+  }
+
+  #hud {
+    position: absolute;
+    top: 10px;
+    left: 14px;
+    right: 14px;
+    display: flex;
+    justify-content: space-between;
+    color: #ffe0a0;
+    font-size: 17px;
+    text-shadow: 0 0 8px #ffb400;
+    pointer-events: none;
+    letter-spacing: 1px;
+  }
+
+  #muteBtn {
+    position: absolute;
+    top: 40px;
+    right: 12px;
+    z-index: 5;
+    background: rgba(30, 20, 0, 0.6);
+    border: 1px solid #ffb40088;
+    color: #ffe0a0;
+    border-radius: 50%;
+    width: 30px;
+    height: 30px;
+    font-size: 15px;
+    cursor: pointer;
+    line-height: 1;
+  }
+
+  #winToast {
+    position: absolute;
+    top: 46px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    color: #ffe94a;
+    text-shadow: 0 0 10px #ffb700;
+    font-size: 18px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  #winToast.show { opacity: 1; }
+
+  .screen {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(20, 14, 0, 0.92);
+    color: #fff;
+    text-align: center;
+    padding: 20px;
+    overflow-y: auto;
+  }
+  .screen.active { display: flex; }
+
+  .logo {
+    font-size: 28px;
+    color: #ffb400;
+    text-shadow: 0 0 20px #ffb400;
+    margin-bottom: 10px;
+    letter-spacing: 2px;
+  }
+
+  .subtitle {
+    color: #ffe0a0;
+    margin: 4px 0 14px;
+    font-size: 14px;
+    max-width: 400px;
+    line-height: 1.5;
+  }
+
+  .big-score {
+    font-size: 34px;
+    color: #ffe94a;
+    margin: 6px 0;
+    text-shadow: 0 0 10px #ffb700;
+  }
+
+  .menu-btn {
+    margin-top: 10px;
+    padding: 11px 30px;
+    font-size: 15px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    font-weight: bold;
+    transition: transform 0.1s;
+    width: 220px;
+    max-width: 80%;
+  }
+  .menu-btn:hover { transform: scale(1.05); }
+  .menu-btn:active { transform: scale(0.97); }
+  .menu-btn.primary { background: linear-gradient(180deg, #ffb400, #b87c00); color: #1a1200; box-shadow: 0 0 15px #ffb40099; }
+  .menu-btn.secondary { background: linear-gradient(180deg, #4a3210, #2e1e08); color: #ffe0a0; border: 1px solid #ffb40088; }
+  .menu-btn.ghost { background: transparent; color: #ffe0a0; border: 1px solid #ffb40055; }
+
+  #nameInput {
+    padding: 10px 14px;
+    font-size: 16px;
+    border-radius: 6px;
+    border: 1px solid #ffb40088;
+    background: #2b1e08;
+    color: #fff;
+    text-align: center;
+    width: 220px;
+    max-width: 80%;
+    margin-bottom: 6px;
+  }
+
+  .mode-card {
+    width: 290px;
+    max-width: 85%;
+    background: #291c08;
+    border: 2px solid #4a3210;
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin: 8px 0;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.15s, transform 0.15s;
+  }
+  .mode-card:hover { border-color: #ffb400; transform: translateY(-2px); }
+  .mode-card h3 { font-size: 15px; color: #ffb400; margin-bottom: 6px; }
+  .mode-card p { font-size: 13px; color: #ffe0a0; line-height: 1.4; margin: 0; }
+
+  #leaderboardList { width: 100%; max-width: 340px; max-height: 280px; overflow-y: auto; margin-bottom: 10px; }
+  .lb-row { display: flex; flex-direction: column; padding: 6px 10px; border-bottom: 1px solid #4a3210; font-size: 13px; text-align: left; }
+  .lb-top { display: flex; justify-content: space-between; align-items: center; }
+  .lb-rank { color: #ffe94a; margin-right: 6px; }
+  .lb-name { color: #fff; }
+  .lb-score { color: #7effa0; font-weight: bold; }
+  .lb-meta { color: #a08860; font-size: 11px; margin-top: 2px; }
+
+  #howToList { text-align: left; max-width: 360px; margin: 6px 0 14px; padding-left: 18px; color: #ffe0a0; font-size: 14px; line-height: 1.6; }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div id="gameWrap">
+  <canvas id="game" width="480" height="640"></canvas>
+
+  <div id="hud">
+    <span id="scoreDisplay">Score: 0</span>
+    <span id="bestDisplay">Best Tile: 0</span>
+  </div>
+
+  <div id="winToast">🎉 You reached the target!</div>
+
+  <button id="muteBtn" title="Toggle sound">🔊</button>
+
+  <!-- ===================== NAME ENTRY ===================== -->
+  <div id="nameScreen" class="screen active">
+    <div class="logo">🔢 NUMBER MERGE</div>
+    <p class="subtitle">Enter your name to get started</p>
+    <input type="text" id="nameInput" placeholder="Your name" maxlength="14" autocomplete="off">
+    <button class="menu-btn primary" id="nameContinueBtn">Continue</button>
+  </div>
+
+  <!-- ===================== MAIN MENU ===================== -->
+  <div id="menuScreen" class="screen">
+    <div class="logo">🔢 NUMBER MERGE</div>
+    <div id="welcomeText" class="subtitle">Welcome, <span id="welcomeName">Player</span>! <button class="menu-btn ghost" id="editNameBtn" style="width:auto;padding:4px 10px;margin:0 0 0 6px;display:inline-block;">✏️</button></div>
+    <button class="menu-btn primary" id="newGameBtn">🎮 New Game</button>
+    <button class="menu-btn secondary" id="leaderboardBtn">🏆 Leaderboard</button>
+    <button class="menu-btn ghost" id="howToBtn">❓ How to Play</button>
+  </div>
+
+  <!-- ===================== MODE SELECT ===================== -->
+  <div id="modeSelectScreen" class="screen">
+    <div class="logo">Choose a Mode</div>
+    <p class="subtitle">Pick how you want to play</p>
+
+    <div class="mode-card" id="modeCardClassic">
+      <h3>🔢 Classic 4×4</h3>
+      <p>The original tight grid. Reach 2048 to win — or keep going for a bigger score.</p>
+    </div>
+
+    <div class="mode-card" id="modeCardBig">
+      <h3>🀄 Big Board 5×5</h3>
+      <p>More room to breathe. Reach 4096 to win.</p>
+    </div>
+
+    <button class="menu-btn ghost" id="backToMenuBtn">← Back</button>
+  </div>
+
+  <!-- ===================== LEADERBOARD ===================== -->
+  <div id="leaderboardScreen" class="screen">
+    <div class="logo">🏆 Leaderboard</div>
+    <p class="subtitle">Best scores on this device</p>
+    <div id="leaderboardList"></div>
+    <div id="leaderboardEmpty" class="subtitle" style="display:none;">No games played yet — go set a record!</div>
+    <button class="menu-btn ghost" id="lbBackBtn">← Back</button>
+  </div>
+
+  <!-- ===================== HOW TO PLAY ===================== -->
+  <div id="howToScreen" class="screen">
+    <div class="logo">❓ How to Play</div>
+    <ul id="howToList">
+      <li>Swipe (or use arrow keys / WASD) to slide every tile in one direction.</li>
+      <li>Two tiles with the same number merge into one with double the value.</li>
+      <li>Every move adds a new tile — reach the target number to win.</li>
+      <li>The game ends when the board is full and no more merges are possible.</li>
+    </ul>
+    <button class="menu-btn ghost" id="howToBackBtn">← Back</button>
+  </div>
+
+  <!-- ===================== RESULTS ===================== -->
+  <div id="resultsScreen" class="screen">
+    <div class="logo">🔢 GAME OVER 🔢</div>
+    <div class="subtitle" id="resultsMeta">Player · Mode</div>
+    <div class="big-score" id="finalScore">0</div>
+    <p class="subtitle" id="resultsStat">Best tile: 0</p>
+    <button class="menu-btn primary" id="playAgainBtn">🔁 Play Again</button>
+    <button class="menu-btn secondary" id="changeModeBtn">🎯 Change Mode</button>
+    <button class="menu-btn ghost" id="mainMenuBtn">🏠 Main Menu</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  const screens = {
+    name: document.getElementById('nameScreen'),
+    menu: document.getElementById('menuScreen'),
+    modeSelect: document.getElementById('modeSelectScreen'),
+    leaderboard: document.getElementById('leaderboardScreen'),
+    howTo: document.getElementById('howToScreen'),
+    results: document.getElementById('resultsScreen')
+  };
+  function showScreen(name) {
+    Object.values(screens).forEach(s => s.classList.remove('active'));
+    screens[name].classList.add('active');
+  }
+
+  const scoreDisplay = document.getElementById('scoreDisplay');
+  const bestDisplay = document.getElementById('bestDisplay');
+  const muteBtn = document.getElementById('muteBtn');
+  const winToast = document.getElementById('winToast');
+
+  const nameInput = document.getElementById('nameInput');
+  const nameContinueBtn = document.getElementById('nameContinueBtn');
+  const welcomeName = document.getElementById('welcomeName');
+  const editNameBtn = document.getElementById('editNameBtn');
+  const newGameBtn = document.getElementById('newGameBtn');
+  const leaderboardBtn = document.getElementById('leaderboardBtn');
+  const howToBtn = document.getElementById('howToBtn');
+  const modeCardClassic = document.getElementById('modeCardClassic');
+  const modeCardBig = document.getElementById('modeCardBig');
+  const backToMenuBtn = document.getElementById('backToMenuBtn');
+  const leaderboardList = document.getElementById('leaderboardList');
+  const leaderboardEmpty = document.getElementById('leaderboardEmpty');
+  const lbBackBtn = document.getElementById('lbBackBtn');
+  const howToBackBtn = document.getElementById('howToBackBtn');
+  const resultsMeta = document.getElementById('resultsMeta');
+  const finalScore = document.getElementById('finalScore');
+  const resultsStat = document.getElementById('resultsStat');
+  const playAgainBtn = document.getElementById('playAgainBtn');
+  const changeModeBtn = document.getElementById('changeModeBtn');
+  const mainMenuBtn = document.getElementById('mainMenuBtn');
+
+  let playerName = 'Player';
+  let selectedMode = 'classic';
+  const MODES = {
+    classic: { name: 'Classic 4x4', n: 4, target: 2048 },
+    big:     { name: 'Big Board 5x5', n: 5, target: 4096 }
+  };
+
+  // ---------- audio ----------
+  let audioCtx = null;
+  let muted = localStorage.getItem('nmMuted') === '1';
+  muteBtn.textContent = muted ? '🔇' : '🔊';
+
+  function ensureAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function tone(freq, duration, type, gainVal, glideTo, delay) {
+    if (muted) return;
+    try {
+      ensureAudio();
+      const t0 = audioCtx.currentTime + (delay || 0);
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, t0);
+      if (glideTo) osc.frequency.exponentialRampToValueAtTime(glideTo, t0 + duration);
+      gain.gain.setValueAtTime(gainVal || 0.12, t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(t0);
+      osc.stop(t0 + duration);
+    } catch (e) { /* ignore */ }
+  }
+  // Warm ambient sound identity: a soft sine "slide" tick and a mellow
+  // bell-like merge chime that rises in pitch with the merged tile's value.
+  const sfxClick = () => tone(500, 0.06, 'sine', 0.08, 750);
+  const sfxSlide = () => tone(200, 0.05, 'sine', 0.04, 260);
+  const sfxMerge = (value) => { const p = 260 + Math.log2(value) * 60; tone(p, 0.14, 'sine', 0.09, p * 1.6); };
+  const sfxWin = () => { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.18, 'sine', 0.09, f * 1.1, i * 0.09)); };
+  const sfxGameOver = () => tone(180, 0.5, 'sawtooth', 0.15, 40);
+
+  // ---------- background music: calm ambient pad loop ----------
+  const MUSIC_NOTES = [220, 0, 0, 277, 0, 0, 330, 0, 0, 277, 0, 0, 246, 0, 0, 0];
+  let musicTimer = null, musicStep = 0;
+  function musicStepFn() {
+    const note = MUSIC_NOTES[musicStep % MUSIC_NOTES.length];
+    if (note > 0) tone(note, 0.9, 'sine', 0.025, note * 1.01);
+    musicStep++;
+  }
+  function startMusic() {
+    stopMusic();
+    musicStep = 0;
+    musicStepFn();
+    musicTimer = setInterval(musicStepFn, 260);
+  }
+  function stopMusic() { if (musicTimer) { clearInterval(musicTimer); musicTimer = null; } }
+
+  muteBtn.addEventListener('click', () => {
+    muted = !muted;
+    localStorage.setItem('nmMuted', muted ? '1' : '0');
+    muteBtn.textContent = muted ? '🔇' : '🔊';
+  });
+
+  // ---------- leaderboard ----------
+  const LB_KEY = 'nmLeaderboard';
+  function loadLeaderboard() {
+    try { return JSON.parse(localStorage.getItem(LB_KEY)) || []; } catch (e) { return []; }
+  }
+  function saveScoreToLeaderboard(name, score, modeName) {
+    const list = loadLeaderboard();
+    list.push({ name, score, mode: modeName, date: new Date().toLocaleDateString() });
+    list.sort((a, b) => b.score - a.score);
+    localStorage.setItem(LB_KEY, JSON.stringify(list.slice(0, 10)));
+  }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function renderLeaderboard() {
+    const list = loadLeaderboard();
+    if (list.length === 0) {
+      leaderboardList.innerHTML = '';
+      leaderboardEmpty.style.display = 'block';
+      return;
+    }
+    leaderboardEmpty.style.display = 'none';
+    leaderboardList.innerHTML = list.map((entry, i) => `
+      <div class="lb-row">
+        <div class="lb-top">
+          <span><span class="lb-rank">#${i + 1}</span><span class="lb-name">${escapeHtml(entry.name)}</span></span>
+          <span class="lb-score">${entry.score}</span>
+        </div>
+        <div class="lb-meta">${escapeHtml(entry.mode)} · ${escapeHtml(entry.date)}</div>
+      </div>
+    `).join('');
+  }
+
+  // ---------- name / menu navigation ----------
+  playerName = localStorage.getItem('nmPlayerName') || 'Player';
+
+  nameContinueBtn.addEventListener('click', () => {
+    const typed = nameInput.value.trim();
+    playerName = typed.length > 0 ? typed : 'Player';
+    localStorage.setItem('nmPlayerName', playerName);
+    welcomeName.textContent = playerName;
+    sfxClick();
+    showScreen('menu');
+  });
+  nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') nameContinueBtn.click(); });
+
+  editNameBtn.addEventListener('click', () => {
+    sfxClick();
+    nameInput.value = playerName === 'Player' ? '' : playerName;
+    showScreen('name');
+  });
+
+  newGameBtn.addEventListener('click', () => { sfxClick(); showScreen('modeSelect'); });
+  leaderboardBtn.addEventListener('click', () => { sfxClick(); renderLeaderboard(); showScreen('leaderboard'); });
+  howToBtn.addEventListener('click', () => { sfxClick(); showScreen('howTo'); });
+  backToMenuBtn.addEventListener('click', () => { sfxClick(); showScreen('menu'); });
+  lbBackBtn.addEventListener('click', () => { sfxClick(); showScreen('menu'); });
+  howToBackBtn.addEventListener('click', () => { sfxClick(); showScreen('menu'); });
+  mainMenuBtn.addEventListener('click', () => { sfxClick(); showScreen('menu'); });
+  changeModeBtn.addEventListener('click', () => { sfxClick(); showScreen('modeSelect'); });
+
+  modeCardClassic.addEventListener('click', () => startGame('classic'));
+  modeCardBig.addEventListener('click', () => startGame('big'));
+  playAgainBtn.addEventListener('click', () => { sfxClick(); startGame(selectedMode); });
+
+  welcomeName.textContent = playerName;
+
+  // ---------- grid ----------
+  const BOARD_SIZE = 380;
+  const BOARD_LEFT = (W - BOARD_SIZE) / 2;
+  const BOARD_TOP = 110;
+  const GAP = 8;
+
+  let N, grid, score, bestTile, gameRunning, hasWon, inputLocked;
+  let animId = null;
+
+  function cellRect(r, c) {
+    const cell = (BOARD_SIZE - GAP * (N + 1)) / N;
+    return { x: BOARD_LEFT + GAP + c * (cell + GAP), y: BOARD_TOP + GAP + r * (cell + GAP), size: cell };
+  }
+
+  function emptyCells() {
+    const list = [];
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!grid[r][c]) list.push([r, c]);
+    return list;
+  }
+  function spawnTile() {
+    const empties = emptyCells();
+    if (empties.length === 0) return;
+    const [r, c] = empties[Math.floor(Math.random() * empties.length)];
+    grid[r][c] = { value: Math.random() < 0.9 ? 2 : 4, scale: 0.3, merged: false };
+  }
+
+  function resetGame() {
+    N = MODES[selectedMode].n;
+    grid = Array.from({ length: N }, () => Array(N).fill(null));
+    score = 0;
+    bestTile = 0;
+    gameRunning = true;
+    hasWon = false;
+    inputLocked = false;
+    spawnTile(); spawnTile();
+    updateHud();
+  }
+
+  function updateHud() {
+    scoreDisplay.textContent = 'Score: ' + score;
+    bestDisplay.textContent = 'Best Tile: ' + bestTile;
+  }
+
+  function cloneLine(line) { return line.map(t => t); }
+
+  function collapseLine(line) {
+    const vals = line.filter(t => t);
+    const merged = [];
+    let gained = 0;
+    for (let i = 0; i < vals.length; i++) {
+      if (i < vals.length - 1 && vals[i].value === vals[i + 1].value) {
+        const nv = vals[i].value * 2;
+        merged.push({ value: nv, scale: 1.15, merged: true });
+        gained += nv;
+        bestTile = Math.max(bestTile, nv);
+        sfxMerge(nv);
+        i++;
+      } else {
+        merged.push({ value: vals[i].value, scale: 1, merged: false });
+      }
+    }
+    while (merged.length < line.length) merged.push(null);
+    return { line: merged, gained };
+  }
+
+  function getLine(dir, i) {
+    const line = [];
+    for (let j = 0; j < N; j++) {
+      const [r, c] = dir === 'left' || dir === 'right' ? [i, j] : [j, i];
+      line.push(grid[r][c]);
+    }
+    if (dir === 'right' || dir === 'down') line.reverse();
+    return line;
+  }
+  function setLine(dir, i, line) {
+    if (dir === 'right' || dir === 'down') line = line.slice().reverse();
+    for (let j = 0; j < N; j++) {
+      const [r, c] = dir === 'left' || dir === 'right' ? [i, j] : [j, i];
+      grid[r][c] = line[j];
+    }
+  }
+  function linesEqual(a, b) {
+    for (let j = 0; j < N; j++) {
+      const av = a[j] ? a[j].value : 0, bv = b[j] ? b[j].value : 0;
+      if (av !== bv) return false;
+    }
+    return true;
+  }
+
+  function move(dir) {
+    if (!gameRunning || inputLocked) return;
+    let moved = false, gainedTotal = 0;
+    for (let i = 0; i < N; i++) {
+      const original = getLine(dir, i);
+      const { line, gained } = collapseLine(original);
+      if (!linesEqual(original, line)) moved = true;
+      gainedTotal += gained;
+      setLine(dir, i, line);
+    }
+    if (moved) {
+      score += gainedTotal;
+      sfxSlide();
+      spawnTile();
+      updateHud();
+      checkWinLose();
+      inputLocked = true;
+      setTimeout(() => { inputLocked = false; }, 90);
+    }
+  }
+
+  function canMove() {
+    if (emptyCells().length > 0) return true;
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        const v = grid[r][c].value;
+        if (c < N - 1 && grid[r][c + 1] && grid[r][c + 1].value === v) return true;
+        if (r < N - 1 && grid[r + 1][c] && grid[r + 1][c].value === v) return true;
+      }
+    }
+    return false;
+  }
+
+  function checkWinLose() {
+    if (!hasWon && bestTile >= MODES[selectedMode].target) {
+      hasWon = true;
+      sfxWin();
+      winToast.classList.add('show');
+      setTimeout(() => winToast.classList.remove('show'), 2200);
+    }
+    if (!canMove()) endGame();
+  }
+
+  function endGame() {
+    if (!gameRunning) return;
+    gameRunning = false;
+    stopMusic();
+    sfxGameOver();
+    saveScoreToLeaderboard(playerName, score, MODES[selectedMode].name);
+    resultsMeta.textContent = playerName + ' · ' + MODES[selectedMode].name;
+    finalScore.textContent = score;
+    resultsStat.textContent = 'Best tile: ' + bestTile;
+    showScreen('results');
+  }
+
+  // ---------- input ----------
+  window.addEventListener('keydown', e => {
+    const active = document.activeElement;
+    if (active && active.tagName === 'INPUT') return;
+    ensureAudio();
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { move('left'); e.preventDefault(); }
+    else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { move('right'); e.preventDefault(); }
+    else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { move('up'); e.preventDefault(); }
+    else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { move('down'); e.preventDefault(); }
+  });
+
+  let touchStart = null;
+  canvas.addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    touchStart = { x: t.clientX, y: t.clientY };
+  }, { passive: true });
+  canvas.addEventListener('touchend', e => {
+    if (!touchStart) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touchStart.x, dy = t.clientY - touchStart.y;
+    touchStart = null;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+    ensureAudio();
+    if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 'right' : 'left');
+    else move(dy > 0 ? 'down' : 'up');
+  }, { passive: true });
+
+  // ---------- draw ----------
+  function tileColor(value) {
+    const hue = (Math.log2(value) * 32) % 360;
+    return `hsl(${hue}, 80%, 55%)`;
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    ctx.fillStyle = 'rgba(255,180,0,0.08)';
+    ctx.fillRect(BOARD_LEFT, BOARD_TOP, BOARD_SIZE, BOARD_SIZE);
+
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        const rect = cellRect(r, c);
+        ctx.fillStyle = 'rgba(255,255,255,0.05)';
+        ctx.fillRect(rect.x, rect.y, rect.size, rect.size);
+
+        const t = grid[r][c];
+        if (t) {
+          const s = t.scale;
+          const cx = rect.x + rect.size / 2, cy = rect.y + rect.size / 2;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(s, s);
+          const color = tileColor(t.value);
+          ctx.fillStyle = color;
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.roundRect(-rect.size / 2, -rect.size / 2, rect.size, rect.size, 6);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = t.value <= 4 ? '#3a2a00' : '#fff';
+          ctx.font = 'bold ' + Math.max(14, rect.size * 0.34) + 'px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(t.value, 0, 2);
+          ctx.restore();
+
+          if (t.scale < 1) t.scale = Math.min(1, t.scale + 0.12);
+          else if (t.scale > 1) t.scale = Math.max(1, t.scale - 0.03);
+        }
+      }
+    }
+  }
+
+  function loop() {
+    draw();
+    animId = requestAnimationFrame(loop);
+  }
+
+  function startGame(mode) {
+    ensureAudio();
+    selectedMode = mode;
+    sfxClick();
+    resetGame();
+    Object.values(screens).forEach(s => s.classList.remove('active'));
+    winToast.classList.remove('show');
+    startMusic();
+    if (!animId) loop();
+  }
+
+  draw();
+})();
+</script>
+
+</body>
+</html>
